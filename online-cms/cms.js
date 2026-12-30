@@ -17,6 +17,16 @@
   const detailStatus = document.getElementById("detailStatus");
   const saveStatus = document.getElementById("saveStatus");
   const detailMessage = document.getElementById("detailMessage");
+  const forgotView = document.getElementById("forgotView");
+  const resetView = document.getElementById("resetView");
+  const forgotForm = document.getElementById("forgotForm");
+  const resetForm = document.getElementById("resetForm");
+  const forgotMessage = document.getElementById("forgotMessage");
+  const resetMessage = document.getElementById("resetMessage");
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const recoveryToken = hash.get("type") === "recovery" ? hash.get("access_token") : null;
+  const recoveryError = hash.has("error") || hash.has("error_code");
+  if (recoveryToken || recoveryError) history.replaceState(null, "", window.location.pathname);
   let activeInquiryId = null;
 
   async function request(path, options = {}) {
@@ -45,6 +55,8 @@
 
   function showLogin(message = "") {
     dashboardView.hidden = true;
+    forgotView.hidden = true;
+    resetView.hidden = true;
     loginView.hidden = false;
     loginMessage.textContent = message;
     loginMessage.hidden = !message;
@@ -53,6 +65,8 @@
 
   function showDashboard(user) {
     loginView.hidden = true;
+    forgotView.hidden = true;
+    resetView.hidden = true;
     dashboardView.hidden = false;
     adminIdentity.textContent = user.email || "ADMIN";
   }
@@ -167,6 +181,49 @@
     }
   }
 
+  document.getElementById("forgotPasswordButton").addEventListener("click", () => {
+    loginView.hidden = true;
+    forgotView.hidden = false;
+    forgotForm.email.value = loginForm.email.value;
+    forgotMessage.hidden = true;
+    forgotForm.email.focus();
+  });
+  document.querySelectorAll(".back-login").forEach(button => button.addEventListener("click", () => {
+    resetForm.reset();
+    showLogin();
+  }));
+  forgotForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = forgotForm.querySelector("button[type='submit']");
+    button.disabled = true;
+    forgotMessage.hidden = false;
+    forgotMessage.textContent = "SENDING…";
+    try {
+      await request("/api/admin/forgot-password", { method: "POST", body: JSON.stringify({ email: forgotForm.email.value }) });
+      forgotMessage.textContent = "IF AN ACCOUNT EXISTS FOR THIS EMAIL, A RESET LINK HAS BEEN SENT. CHECK YOUR INBOX.";
+    } catch (error) {
+      forgotMessage.textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+  resetForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    resetMessage.hidden = false;
+    if (resetForm.password.value !== resetForm.confirmation.value) {
+      resetMessage.textContent = "PASSWORDS DO NOT MATCH.";
+      return;
+    }
+    const button = resetForm.querySelector("button[type='submit']");
+    button.disabled = true;
+    resetMessage.textContent = "SAVING…";
+    try {
+      await request("/api/admin/reset-password", { method: "POST", body: JSON.stringify({ accessToken: recoveryToken, password: resetForm.password.value }) });
+      resetForm.reset();
+      showLogin("PASSWORD UPDATED. PLEASE LOG IN WITH YOUR NEW PASSWORD.");
+    } catch (error) {
+      resetMessage.textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
   loginForm.addEventListener("submit", async event => {
     event.preventDefault();
     const submitButton = loginForm.querySelector("button[type='submit']");
@@ -230,7 +287,13 @@
     }
   });
 
-  request("/api/admin/session")
+  if (recoveryToken) {
+    loginView.hidden = true;
+    resetView.hidden = false;
+    resetForm.password.focus();
+  } else if (recoveryError) {
+    showLogin("THIS RESET LINK IS INVALID OR HAS EXPIRED. PLEASE REQUEST A NEW ONE.");
+  } else request("/api/admin/session")
     .then(payload => {
       showDashboard(payload.user);
       return loadInquiries();

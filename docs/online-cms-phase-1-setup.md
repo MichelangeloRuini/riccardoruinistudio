@@ -100,3 +100,9 @@ git diff --check
 The Supabase/Vercel integration checks require a protected Preview deployment and non-production test data. Test them from the real allowlisted Preview origin; direct requests without an `Origin` header are intentionally rejected. Inspect the browser Network and Application panels to confirm that no Supabase key or token appears in response bodies, JavaScript, local storage, or session storage. Admin tokens should appear only as inaccessible `HttpOnly` cookies scoped to `/api/admin`.
 
 Do not promote or enable the Production environment until this checklist has been completed with non-production data.
+
+## Password recovery
+
+For each Supabase environment, add the exact CMS URL (`https://<allowed-origin>/online-cms/`) to Authentication URL Configuration's redirect allowlist. Use the standard recovery email confirmation link that redirects back to this URL with the recovery session in the URL fragment (implicit flow); custom PKCE or token-hash templates require a different callback and are not supported by this implementation. Configure the email provider and check that link rewriting or email security scanners do not consume the one-time link before the user opens it.
+
+Deploy to a protected Preview first. With a non-production administrator, request a recovery email from the deployed CMS, follow the link, set a password, and verify login with the new password. Also test expired links, a non-admin account, rate limiting, and the project's password policy. The recovery token is removed from the address bar and held in page memory until navigation; reloading the reset page requires a fresh link. No recovery email is sent by the automated tests.

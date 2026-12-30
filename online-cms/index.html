@@ -28,7 +28,34 @@
         <input id="loginPassword" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" required>
 
         <button type="submit">LOGIN</button>
+        <button id="forgotPasswordButton" class="auth-link" type="button">FORGOT PASSWORD?</button>
         <p id="loginMessage" class="form-message" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section id="forgotView" class="login-view" aria-labelledby="forgotTitle" hidden>
+      <form id="forgotForm" class="login-card">
+        <p class="eyebrow">ADMINISTRATION</p>
+        <h1 id="forgotTitle">RESET PASSWORD</h1>
+        <label for="forgotEmail">EMAIL</label>
+        <input id="forgotEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <button type="submit">SEND RESET LINK</button>
+        <button class="auth-link back-login" type="button">BACK TO LOGIN</button>
+        <p id="forgotMessage" class="form-message" role="status" aria-live="polite" hidden></p>
+      </form>
+    </section>
+
+    <section id="resetView" class="login-view" aria-labelledby="resetTitle" hidden>
+      <form id="resetForm" class="login-card">
+        <p class="eyebrow">ADMINISTRATION</p>
+        <h1 id="resetTitle">NEW PASSWORD</h1>
+        <label for="newPassword">NEW PASSWORD</label>
+        <input id="newPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
+        <label for="confirmPassword">CONFIRM PASSWORD</label>
+        <input id="confirmPassword" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
+        <button type="submit">SAVE PASSWORD</button>
+        <button class="auth-link back-login" type="button">BACK TO LOGIN</button>
+        <p id="resetMessage" class="form-message" role="alert" hidden></p>
       </form>
     </section>
 

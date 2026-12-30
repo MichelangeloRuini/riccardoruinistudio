@@ -633,3 +633,56 @@ test("database and Vercel configuration keep privileged surfaces private", () =>
       && rule.headers.some(header => header.key === "Content-Security-Policy")
   ));
 });
+
+test("password recovery uses the allowed origin and a neutral response", async () => {
+  const restore = installEnvironment();
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return calls.length === 1 ? fetchResponse(200, true) : fetchResponse(200, {});
+  };
+  try {
+    const res = responseFixture();
+    await require("../api/admin/forgot-password")(requestFixture({ body: { email: "ADMIN@EXAMPLE.COM" } }), res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json(), { ok: true });
+    assert.equal(new URL(calls[1].url).searchParams.get("redirect_to"), "https://preview.example.com/online-cms/");
+    assert.equal(JSON.parse(calls[1].options.body).email, "admin@example.com");
+    const forbidden = responseFixture();
+    await require("../api/admin/forgot-password")(requestFixture({ headers: { origin: "https://evil.example", "content-type": "application/json" }, body: { email: "a@example.com" } }), forbidden);
+    assert.equal(forbidden.statusCode, 403);
+    assert.equal(calls.length, 2);
+  } finally { global.fetch = originalFetch; restore(); }
+});
+
+test("password reset validates the token and administrator membership before updating", async () => {
+  const restore = installEnvironment();
+  const originalFetch = global.fetch;
+  let calls = [];
+  global.fetch = async (url, options) => {
+    calls.push({ url, options });
+    if (calls.length === 1) return fetchResponse(200, { id: "test-user" });
+    if (calls.length === 2) return fetchResponse(200, [{ user_id: "test-user" }]);
+    return fetchResponse(200, { id: "test-user" });
+  };
+  try {
+    const res = responseFixture();
+    await require("../api/admin/reset-password")(requestFixture({ body: { accessToken: "recovery-token", password: "new-password" } }), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(calls[2].options.method, "PUT");
+    assert.equal(calls[2].options.headers.Authorization, "Bearer recovery-token");
+    calls = [];
+    global.fetch = async () => { calls.push(1); return fetchResponse(401, {}); };
+    const expired = responseFixture();
+    await require("../api/admin/reset-password")(requestFixture({ body: { accessToken: "expired", password: "new-password" } }), expired);
+    assert.equal(expired.statusCode, 401);
+    assert.equal(calls.length, 1);
+    calls = [];
+    global.fetch = async () => { calls.push(1); return calls.length === 1 ? fetchResponse(200, { id: "other" }) : fetchResponse(200, []); };
+    const nonAdmin = responseFixture();
+    await require("../api/admin/reset-password")(requestFixture({ body: { accessToken: "token", password: "new-password" } }), nonAdmin);
+    assert.equal(nonAdmin.statusCode, 403);
+    assert.equal(calls.length, 2);
+  } finally { global.fetch = originalFetch; restore(); }
+});

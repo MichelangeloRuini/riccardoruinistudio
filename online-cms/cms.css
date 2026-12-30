@@ -280,3 +280,15 @@ tbody tr:focus-visible {
     border-bottom: 0;
   }
 }
+
+.login-card .auth-link {
+  justify-self: start;
+  min-height: auto;
+  margin-top: 8px;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: transparent;
+  color: var(--black);
+  font-size: 11px;
+}
